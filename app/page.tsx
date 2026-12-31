@@ -7,34 +7,35 @@ export default async function Home() {
 
   if (!user) {
     return (
-      <main style={{ padding: 40, fontFamily: "system-ui" }}>
-        <h1>Counsellor Portal</h1>
-        <p>Sign in with your work Google account.</p>
-        <form
-          action={async () => {
-            "use server";
-            await signIn("google");
-          }}
-        >
-          <button type="submit">Sign in with Google</button>
-        </form>
+      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#0b0d12", color: "#e7eaf1", fontFamily: "system-ui, -apple-system, sans-serif", padding: 20 }}>
+        <div style={{ width: "100%", maxWidth: 380, background: "#141821", border: "1px solid #252b38", borderRadius: 16, padding: 32, textAlign: "center" }}>
+          <h1 style={{ margin: "0 0 8px", fontSize: 22 }}>Counsellor Portal</h1>
+          <p style={{ margin: "0 0 24px", color: "#8b94a7", fontSize: 14 }}>Sign in with your work Google account to continue.</p>
+          <form
+            action={async () => {
+              "use server";
+              await signIn("google");
+            }}
+          >
+            <button type="submit" style={{ width: "100%", padding: 12, borderRadius: 10, border: "none", background: "#5b84ff", color: "#fff", fontWeight: 600, fontSize: 15, cursor: "pointer" }}>
+              Sign in with Google
+            </button>
+          </form>
+        </div>
       </main>
     );
   }
 
   return (
-    <main>
-      <div style={{ maxWidth: 900, margin: "0 auto", padding: "16px 24px 0" }}>
-        <form
-          action={async () => {
-            "use server";
-            await signOut();
-          }}
-        >
-          <button type="submit">Sign out</button>
-        </form>
-      </div>
-      <Portal email={user.email} approver={user.approver} />
+    <main style={{ minHeight: "100vh", background: "#0b0d12" }}>
+      <Portal
+        email={user.email}
+        approver={user.approver}
+        signOutAction={async () => {
+          "use server";
+          await signOut();
+        }}
+      />
     </main>
   );
 }
