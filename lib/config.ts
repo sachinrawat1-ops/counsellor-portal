@@ -1,4 +1,4 @@
-export const WORK_DOMAIN = "physicswallah.org";
+export const WORK_DOMAIN = "pw.live";
 
 // Paste the full CATEGORIES list from Portal.gs here. Keep "Other Team" in it.
 export const CATEGORIES = ["Saarthi", "Other Team"];
