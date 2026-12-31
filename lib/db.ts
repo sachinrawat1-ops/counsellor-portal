@@ -12,7 +12,7 @@ function databaseUrl() {
 
 let client: ReturnType<typeof neon> | null = null;
 
-export function db() {
+export function db(): any {
   client ??= neon(databaseUrl());
   return client;
 }
