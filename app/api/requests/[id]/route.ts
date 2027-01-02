@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { audit, db } from "@/lib/db";
 import { currentUser } from "@/lib/user";
+import { notifyRequesterDecided } from "@/lib/mail";
 
 export async function POST(
   req: Request,
@@ -19,6 +20,8 @@ export async function POST(
   const sql = db();
   const [r] = await sql`select * from edit_requests where id = ${Number(id)}`;
   if (!r) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (r.approver_email && r.approver_email !== user.email)
+    return NextResponse.json({ error: "This request is assigned to another approver" }, { status: 403 });
   if (r.status !== "Pending")
     return NextResponse.json({ error: "Already decided" }, { status: 409 });
 
@@ -40,5 +43,14 @@ export async function POST(
   await sql`update edit_requests set status = ${status}, decided_by = ${user.email}, decided_at = now()
             where id = ${r.id}`;
   await audit(user.email, action, { request_id: r.id, email: r.counsellor_email });
+
+  const [cn] = await sql`select name from counsellors where email = ${r.counsellor_email}`;
+  await notifyRequesterDecided({
+    to: r.requested_by,
+    counsellorName: cn?.name ?? r.counsellor_email,
+    status,
+    decidedBy: user.email,
+  });
+
   return NextResponse.json({ ok: true });
 }

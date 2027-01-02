@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Logo from "@/components/Logo";
+import { LABELS, summarize } from "@/lib/labels";
 
 type Fields = Record<string, string>;
 type Row = { email: string; name: string; employee_type: string; category: string; fields: Fields | null };
-type Req = { id: number; counsellor_email: string; counsellor_name: string | null; requested_by: string; changes: Record<string, any>; status: string; created_at: string };
+type Req = { id: number; counsellor_email: string; counsellor_name: string | null; requested_by: string; approver_email: string | null; changes: Record<string, any>; status: string; created_at: string };
 type Form = { email: string; name: string; employee_type: string; category: string; fields: Fields };
 
 const FIELDS = [
@@ -13,11 +15,6 @@ const FIELDS = [
   { key: "ameyo_id", label: "Ameyo ID", placeholder: "", type: "text" },
   { key: "exotel_id", label: "Exotel ID", placeholder: "", type: "text" },
 ];
-
-const LABELS: Record<string, string> = {
-  name: "Name", employee_type: "Employee type", category: "Category", manager_id: "Manager ID",
-  doj: "Date of joining", ameyo_id: "Ameyo ID", exotel_id: "Exotel ID",
-};
 
 const blank: Form = { email: "", name: "", employee_type: "", category: "", fields: {} };
 
@@ -46,19 +43,7 @@ function StatusBadge({ status }: { status: string }) {
   return <span style={{ fontSize: 12, fontWeight: 600, color, border: `1px solid ${color}`, borderRadius: 999, padding: "3px 10px" }}>{status}</span>;
 }
 
-function summarize(changes: Record<string, any>): [string, string][] {
-  const out: [string, string][] = [];
-  for (const [k, v] of Object.entries(changes ?? {})) {
-    if (k === "fields" && v && typeof v === "object") {
-      for (const [fk, fv] of Object.entries(v)) out.push([LABELS[fk] ?? fk, String(fv) || "(cleared)"]);
-    } else {
-      out.push([LABELS[k] ?? k, String(v)]);
-    }
-  }
-  return out;
-}
-
-export default function Portal({ email, approver, signOutAction }: { email: string; approver: boolean; signOutAction: () => Promise<void> }) {
+export default function Portal({ approver, approvers, signOutAction }: { approver: boolean; approvers: string[]; signOutAction: () => Promise<void> }) {
   const [tab, setTab] = useState<"new" | "search" | "approvals">("new");
   const [categories, setCategories] = useState<string[]>([]);
   const [employeeTypes, setEmployeeTypes] = useState<string[]>([]);
@@ -67,6 +52,7 @@ export default function Portal({ email, approver, signOutAction }: { email: stri
   const [results, setResults] = useState<Row[]>([]);
   const [picked, setPicked] = useState<Row | null>(null);
   const [edit, setEdit] = useState<Form>(blank);
+  const [chosenApprover, setChosenApprover] = useState("");
   const [reqs, setReqs] = useState<Req[]>([]);
   const [duplicate, setDuplicate] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
@@ -102,6 +88,7 @@ export default function Portal({ email, approver, signOutAction }: { email: stri
   function openEdit(row: Row) {
     setPicked(row);
     setEdit({ email: row.email, name: row.name, employee_type: row.employee_type, category: row.category, fields: { ...(row.fields ?? {}) } });
+    setChosenApprover("");
     setDuplicate(null);
     setTab("search");
   }
@@ -154,11 +141,15 @@ export default function Portal({ email, approver, signOutAction }: { email: stri
       notify(false, "No changes to send.");
       return;
     }
+    if (!chosenApprover) {
+      notify(false, "Choose an approver.");
+      return;
+    }
     setBusy(true);
     const res = await fetch("/api/requests", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: picked.email, changes }),
+      body: JSON.stringify({ email: picked.email, changes, approver: chosenApprover }),
     });
     const d = await res.json();
     setBusy(false);
@@ -166,7 +157,7 @@ export default function Portal({ email, approver, signOutAction }: { email: stri
       notify(false, d.error ?? "Could not send request");
       return;
     }
-    notify(true, "Sent for approval.");
+    notify(true, "Sent for approval. Emails are on their way.");
     setPicked(null);
     loadRequests();
   }
@@ -191,12 +182,13 @@ export default function Portal({ email, approver, signOutAction }: { email: stri
 
   return (
     <div style={{ maxWidth: 980, margin: "0 auto", padding: "32px 24px 80px", color: c.text, fontFamily: "system-ui, -apple-system, sans-serif" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16, marginBottom: 28 }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: 24 }}>Counsellor Portal</h1>
-          <p style={{ margin: "4px 0 0", color: c.muted, fontSize: 13 }}>
-            {email}{approver && " · Approver"}
-          </p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16, marginBottom: 28, paddingBottom: 20, borderBottom: `1px solid ${c.line}` }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <Logo height={40} />
+          <div>
+            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Counsellor Portal</h1>
+            <p style={{ margin: "2px 0 0", color: c.muted, fontSize: 13 }}>Physics Wallah</p>
+          </div>
         </div>
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div style={{ display: "flex", gap: 4, background: c.panel, border: `1px solid ${c.line}`, borderRadius: 12, padding: 4 }}>
@@ -333,6 +325,14 @@ export default function Portal({ email, approver, signOutAction }: { email: stri
                   </Label>
                 ))}
               </div>
+              <div style={{ marginTop: 20 }}>
+                <Label text="Send approval to">
+                  <select required style={field} value={chosenApprover} onChange={(e) => setChosenApprover(e.target.value)}>
+                    <option value="">Choose an approver…</option>
+                    {approvers.map((a) => <option key={a} value={a}>{a}</option>)}
+                  </select>
+                </Label>
+              </div>
               <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 24 }}>
                 <button onClick={submitEdit} disabled={busy || changedCount === 0} style={{ ...btn, opacity: changedCount === 0 ? 0.5 : 1 }}>
                   Send for approval
@@ -345,8 +345,11 @@ export default function Portal({ email, approver, signOutAction }: { email: stri
             <div style={card}>
               <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>Your recent requests</h3>
               {reqs.slice(0, 8).map((r) => (
-                <div key={r.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderTop: `1px solid ${c.line}`, fontSize: 14 }}>
-                  <span>{r.counsellor_name ?? r.counsellor_email}</span>
+                <div key={r.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "10px 0", borderTop: `1px solid ${c.line}`, fontSize: 14, flexWrap: "wrap" }}>
+                  <span>
+                    {r.counsellor_name ?? r.counsellor_email}
+                    {r.approver_email && <span style={{ color: c.muted, fontSize: 12 }}> · {r.approver_email}</span>}
+                  </span>
                   <StatusBadge status={r.status} />
                 </div>
               ))}
